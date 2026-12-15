@@ -5,7 +5,7 @@
 CC      ?= cc
 CXX     ?= g++
 CFLAGS  ?= -O2 -Wall -Wextra
-CXXFLAGS ?= -O2 -Wall -Wextra -fPIC
+CXXFLAGS ?= -O2 -Wall -Wextra -fPIC -std=c++17
 WL_CFLAGS := $(shell pkg-config --cflags wayland-client)
 WL_LIBS   := $(shell pkg-config --libs wayland-client)
 QT_CFLAGS := $(shell pkg-config --cflags Qt6Widgets Qt6Gui Qt6Core Qt6DBus)
@@ -22,6 +22,8 @@ build:
 
 $(PROTO_H): $(PROTO_XML) | build
 	wayland-scanner client-header $< $@
+	# 'namespace' is a C++ keyword; rename the arg in the generated header
+	sed -i 's/\bnamespace\b/namespace_/g' $@
 
 $(PROTO_C): $(PROTO_XML) | build
 	wayland-scanner private-code $< $@
@@ -29,8 +31,8 @@ $(PROTO_C): $(PROTO_XML) | build
 build/protocol.o: $(PROTO_C) $(PROTO_H) | build
 	$(CC) $(CFLAGS) $(WL_CFLAGS) -Ibuild -c $< -o $@
 
-build/overlay.o: src/overlay.c $(PROTO_H) vendor/stb_image.h | build
-	$(CC) $(CFLAGS) $(WL_CFLAGS) -Ibuild -c $< -o $@
+build/overlay.o: src/overlay.cpp $(PROTO_H) vendor/stb_image.h | build
+	$(CXX) $(CXXFLAGS) $(WL_CFLAGS) -Ibuild -c $< -o $@
 
 build/main.o: src/main.cpp | build
 	$(CXX) $(CXXFLAGS) $(QT_CFLAGS) -c $< -o $@

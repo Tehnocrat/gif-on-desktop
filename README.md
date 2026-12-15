@@ -77,10 +77,10 @@ stderr.
 - `src/main.cpp` — Qt control panel + tray icon; spawns the overlay process
   (`gifdesktop --overlay`), talks to it over stdin lines, and hosts the
   D-Bus pointer service + KWin pointer script loader
-- `src/overlay.c` — Wayland layer-shell overlay: fullscreen transparent
-  surface, `wl_shm` double buffering, bilinear scaling, GIF animation,
-  pointer drag, stdin command parser (`file`, `pct`, `opacity`, `anchor`,
-  `margin`, `clickthrough`, `hoverhide`, `visible`, `ptr`, `quit`)
+- `src/overlay.cpp` — C++17 Wayland layer-shell overlay: fullscreen
+  transparent surface, `wl_shm` double buffering, bilinear scaling, GIF
+  animation, pointer drag, stdin command parser (`file`, `pct`, `opacity`,
+  `anchor`, `margin`, `clickthrough`, `hoverhide`, `visible`, `ptr`, `quit`)
 - `vendor/stb_image.h` — image / GIF decoder (public domain / MIT, stb)
 - `vendor/wlr-layer-shell-unstable-v1.xml` — protocol XML (MIT), generated
   into client bindings at build time

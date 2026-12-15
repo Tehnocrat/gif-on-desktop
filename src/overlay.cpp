@@ -1,21 +1,23 @@
 /*
- * overlay.c — always-on-top, click-through image/GIF layer-shell overlay.
+ * overlay.cpp — always-on-top, click-through image/GIF layer-shell overlay.
  *
  * Fullscreen transparent layer-shell surface; the image is placed at an
  * anchor + margins and can be dragged when not click-through. Controlled
  * live by the Qt panel over stdin lines (see README / apply_command()).
  */
+#ifndef _GNU_SOURCE
 #define _GNU_SOURCE
+#endif
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <dlfcn.h>
-#include <errno.h>
+#include <cerrno>
 #include <fcntl.h>
-#include <math.h>
 #include <poll.h>
 #include <signal.h>
-#include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
 #include <sys/mman.h>
 #include <time.h>
 #include <unistd.h>
@@ -28,10 +30,8 @@
 
 /* The vendored layer-shell XML references xdg_popup (v5 set_popup request we
  * never use) but we don't link xdg-shell, so provide the symbol. */
-const struct wl_interface xdg_popup_interface = {
-    .name = "xdg_popup", .version = 6,
-    .method_count = 0, .methods = NULL,
-    .event_count = 0, .events = NULL,
+extern "C" const struct wl_interface xdg_popup_interface = {
+    "xdg_popup", 6, 0, nullptr, 0, nullptr,
 };
 
 #define NBUF 2
@@ -148,14 +148,14 @@ static int create_shm_file(size_t size)
 
 static void buffer_release(void *data, struct wl_buffer *wl_buffer)
 {
-    struct app *a = data;
+    struct app *a = static_cast<struct app *>(data);
     for (int i = 0; i < NBUF; i++)
         if (a->bufs[i] == wl_buffer)
             a->busy[i] = 0;
 }
 
 static const struct wl_buffer_listener buffer_listener = {
-    .release = buffer_release,
+    buffer_release,
 };
 
 static void free_buffers(struct app *a)
@@ -193,7 +193,7 @@ static int alloc_buffers(struct app *a, int w, int h)
         return -1;
     }
     for (int i = 0; i < NBUF; i++) {
-        void *p = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+        void *p = mmap(nullptr, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
         if (p == MAP_FAILED) {
             wl_shm_pool_destroy(pool);
             close(fd);
@@ -201,7 +201,7 @@ static int alloc_buffers(struct app *a, int w, int h)
             return -1;
         }
         memset(p, 0, size);
-        a->data[i] = p;
+        a->data[i] = static_cast<uint8_t *>(p);
         a->size[i] = size;
         a->bufs[i] = wl_shm_pool_create_buffer(pool, 0, w, h, (int32_t)stride,
                                                WL_SHM_FORMAT_ARGB8888);
@@ -401,14 +401,15 @@ static int x11_init(struct app *a)
     if (!lib)
         return -1;
     void *(*open_dpy)(const char *) =
-        (void *(*)(const char *))dlsym(lib, "XOpenDisplay");
+        reinterpret_cast<void *(*)(const char *)>(dlsym(lib, "XOpenDisplay"));
     unsigned long (*root_win)(void *) =
-        (unsigned long (*)(void *))dlsym(lib, "XDefaultRootWindow");
+        reinterpret_cast<unsigned long (*)(void *)>(dlsym(lib, "XDefaultRootWindow"));
     int (*query)(void *, unsigned long, unsigned long *, unsigned long *,
                  int *, int *, int *, int *, unsigned int *) =
-        (int (*)(void *, unsigned long, unsigned long *, unsigned long *,
-                 int *, int *, int *, int *, unsigned int *))
-            dlsym(lib, "XQueryPointer");
+        reinterpret_cast<int (*)(void *, unsigned long, unsigned long *,
+                                 unsigned long *, int *, int *, int *,
+                                 int *, unsigned int *)>(
+            dlsym(lib, "XQueryPointer"));
     if (!open_dpy || !root_win || !query)
         return -1;
     void *dpy = open_dpy(NULL);
@@ -555,25 +556,26 @@ static int blank_surface(struct app *a)
 static void registry_global(void *data, struct wl_registry *registry,
                             uint32_t name, const char *interface, uint32_t version)
 {
-    struct app *a = data;
+    struct app *a = static_cast<struct app *>(data);
     if (strcmp(interface, wl_compositor_interface.name) == 0) {
-        a->compositor = wl_registry_bind(registry, name, &wl_compositor_interface,
-                                         version < 4 ? version : 4);
+        a->compositor = static_cast<struct wl_compositor *>(wl_registry_bind(
+            registry, name, &wl_compositor_interface, version < 4 ? version : 4));
     } else if (strcmp(interface, wl_shm_interface.name) == 0) {
-        a->shm = wl_registry_bind(registry, name, &wl_shm_interface, 1);
+        a->shm = static_cast<struct wl_shm *>(
+            wl_registry_bind(registry, name, &wl_shm_interface, 1));
     } else if (strcmp(interface, zwlr_layer_shell_v1_interface.name) == 0) {
-        a->layer_shell = wl_registry_bind(registry, name,
-                                          &zwlr_layer_shell_v1_interface,
-                                          version < 4 ? version : 4);
+        a->layer_shell = static_cast<struct zwlr_layer_shell_v1 *>(
+            wl_registry_bind(registry, name, &zwlr_layer_shell_v1_interface,
+                             version < 4 ? version : 4));
     } else if (strcmp(interface, wl_seat_interface.name) == 0) {
         if (!a->seat)
-            a->seat = wl_registry_bind(registry, name, &wl_seat_interface,
-                                       version < 5 ? version : 5);
+            a->seat = static_cast<struct wl_seat *>(wl_registry_bind(
+                registry, name, &wl_seat_interface, version < 5 ? version : 5));
     } else if (strcmp(interface, wl_output_interface.name) == 0) {
         if (a->noutputs < 8) {
             struct output *o = &a->outputs[a->noutputs];
-            o->wl = wl_registry_bind(registry, name, &wl_output_interface,
-                                     version < 2 ? version : 2);
+            o->wl = static_cast<struct wl_output *>(wl_registry_bind(
+                registry, name, &wl_output_interface, version < 2 ? version : 2));
             o->scale = 1;
             a->noutputs++;
         }
@@ -587,8 +589,7 @@ static void registry_global_remove(void *data, struct wl_registry *registry,
 }
 
 static const struct wl_registry_listener registry_listener = {
-    .global = registry_global,
-    .global_remove = registry_global_remove,
+    registry_global, registry_global_remove,
 };
 
 static void output_geometry(void *d, struct wl_output *o, int32_t x, int32_t y,
@@ -597,7 +598,7 @@ static void output_geometry(void *d, struct wl_output *o, int32_t x, int32_t y,
 {
     (void)o; (void)pw; (void)ph; (void)subpixel;
     (void)make; (void)model; (void)transform;
-    struct output *out = d;
+    struct output *out = static_cast<struct output *>(d);
     out->x = x;
     out->y = y;
 }
@@ -610,13 +611,12 @@ static void output_done(void *d, struct wl_output *o) { (void)d; (void)o; }
 static void output_scale(void *d, struct wl_output *o, int32_t factor)
 {
     (void)o;
-    struct output *out = d;
+    struct output *out = static_cast<struct output *>(d);
     if (factor >= 1)
         out->scale = factor;
 }
 static const struct wl_output_listener output_listener = {
-    .geometry = output_geometry, .mode = output_mode, .done = output_done,
-    .scale = output_scale,
+    output_geometry, output_mode, output_done, output_scale, nullptr, nullptr,
 };
 
 static void update_scale(struct app *a, int s)
@@ -639,7 +639,7 @@ static void update_scale(struct app *a, int s)
 static void surface_enter(void *data, struct wl_surface *surface, struct wl_output *output)
 {
     (void)surface;
-    struct app *a = data;
+    struct app *a = static_cast<struct app *>(data);
     for (int i = 0; i < a->noutputs; i++)
         if (a->outputs[i].wl == output) {
             a->cur_output = i;
@@ -652,13 +652,13 @@ static void surface_leave(void *data, struct wl_surface *surface, struct wl_outp
     (void)data; (void)surface; (void)output;
 }
 static const struct wl_surface_listener surface_listener = {
-    .enter = surface_enter, .leave = surface_leave,
+    surface_enter, surface_leave, nullptr, nullptr,
 };
 
 static void layer_surface_configure(void *data, struct zwlr_layer_surface_v1 *ls,
                                     uint32_t serial, uint32_t width, uint32_t height)
 {
-    struct app *a = data;
+    struct app *a = static_cast<struct app *>(data);
     zwlr_layer_surface_v1_ack_configure(ls, serial);
     if (!width || !height)
         return;
@@ -688,8 +688,7 @@ static void layer_surface_closed(void *data, struct zwlr_layer_surface_v1 *ls)
 }
 
 static const struct zwlr_layer_surface_v1_listener layer_surface_listener = {
-    .configure = layer_surface_configure,
-    .closed = layer_surface_closed,
+    layer_surface_configure, layer_surface_closed,
 };
 
 /* ------------------------------------------------------------- pointer/drag */
@@ -698,7 +697,7 @@ static void pointer_enter(void *data, struct wl_pointer *p, uint32_t serial,
                           struct wl_surface *surface, wl_fixed_t sx, wl_fixed_t sy)
 {
     (void)p; (void)serial; (void)surface;
-    struct app *a = data;
+    struct app *a = static_cast<struct app *>(data);
     a->px = wl_fixed_to_double(sx);
     a->py = wl_fixed_to_double(sy);
 }
@@ -713,7 +712,7 @@ static void pointer_motion(void *data, struct wl_pointer *p, uint32_t time,
                            wl_fixed_t sx, wl_fixed_t sy)
 {
     (void)p; (void)time;
-    struct app *a = data;
+    struct app *a = static_cast<struct app *>(data);
     a->px = wl_fixed_to_double(sx);
     a->py = wl_fixed_to_double(sy);
     if (!a->dragging || a->clickthrough || !a->visible)
@@ -735,7 +734,7 @@ static void pointer_button(void *data, struct wl_pointer *p, uint32_t serial,
                            uint32_t time, uint32_t button, uint32_t state)
 {
     (void)p; (void)serial; (void)time;
-    struct app *a = data;
+    struct app *a = static_cast<struct app *>(data);
     if (button != 0x110) /* BTN_LEFT */
         return;
     if (state == WL_POINTER_BUTTON_STATE_PRESSED) {
@@ -766,13 +765,14 @@ static void pointer_axis(void *d, struct wl_pointer *p, uint32_t t, uint32_t axi
 static void pointer_frame(void *d, struct wl_pointer *p) { (void)d; (void)p; }
 
 static const struct wl_pointer_listener pointer_listener = {
-    .enter = pointer_enter, .leave = pointer_leave, .motion = pointer_motion,
-    .button = pointer_button, .axis = pointer_axis, .frame = pointer_frame,
+    pointer_enter, pointer_leave, pointer_motion, pointer_button,
+    pointer_axis, pointer_frame, nullptr, nullptr, nullptr, nullptr,
+    nullptr, nullptr,
 };
 
 static void seat_capabilities(void *data, struct wl_seat *seat, uint32_t caps)
 {
-    struct app *a = data;
+    struct app *a = static_cast<struct app *>(data);
     if ((caps & WL_SEAT_CAPABILITY_POINTER) && !a->pointer) {
         a->pointer = wl_seat_get_pointer(seat);
         wl_pointer_add_listener(a->pointer, &pointer_listener, a);
@@ -786,7 +786,7 @@ static void seat_name(void *d, struct wl_seat *s, const char *name)
 { (void)d; (void)s; (void)name; }
 
 static const struct wl_seat_listener seat_listener = {
-    .capabilities = seat_capabilities, .name = seat_name,
+    seat_capabilities, seat_name,
 };
 
 /* ------------------------------------------------------------------ image */
@@ -805,7 +805,7 @@ static uint8_t *read_file(const char *path, long *out_len)
         return NULL;
     }
     rewind(f);
-    uint8_t *buf = malloc((size_t)len);
+    uint8_t *buf = static_cast<uint8_t *>(malloc((size_t)len));
     if (!buf || fread(buf, 1, (size_t)len, f) != (size_t)len) {
         free(buf);
         fclose(f);
@@ -831,9 +831,9 @@ static uint8_t *decode_webp(const uint8_t *file, long len, int *w, int *h)
         if (!lib)
             lib = dlopen("libwebp.so", RTLD_LAZY | RTLD_LOCAL);
         if (lib) {
-            get_info = (get_info_fn)dlsym(lib, "WebPGetInfo");
-            decode_rgba = (decode_fn)dlsym(lib, "WebPDecodeRGBA");
-            webp_free = (free_fn)dlsym(lib, "WebPFree");
+            get_info = reinterpret_cast<get_info_fn>(dlsym(lib, "WebPGetInfo"));
+            decode_rgba = reinterpret_cast<decode_fn>(dlsym(lib, "WebPDecodeRGBA"));
+            webp_free = reinterpret_cast<free_fn>(dlsym(lib, "WebPFree"));
             if (!get_info || !decode_rgba || !webp_free) {
                 get_info = NULL;
                 decode_rgba = NULL;
@@ -851,7 +851,7 @@ static uint8_t *decode_webp(const uint8_t *file, long len, int *w, int *h)
     if (!px)
         return NULL;
     size_t sz = (size_t)dw * (size_t)dh * 4;
-    uint8_t *out = malloc(sz);
+    uint8_t *out = static_cast<uint8_t *>(malloc(sz));
     if (out) {
         memcpy(out, px, sz);
         *w = dw;
@@ -1064,10 +1064,9 @@ static void apply_command(struct app *a, char *line)
 
 /* ------------------------------------------------------------------- main */
 
-int overlay_main(int argc, char **argv)
+extern "C" int overlay_main(int argc, char **argv)
 {
-    struct app a;
-    memset(&a, 0, sizeof(a));
+    struct app a {};
     a.scale = 1;
     a.pct = 25;
     a.opacity = 1.0f;
@@ -1199,10 +1198,13 @@ int overlay_main(int argc, char **argv)
             (timeout < 0 || timeout > 25))
             timeout = 25;
 
-        struct pollfd pfds[2] = {
-            { .fd = wl_display_get_fd(a.display), .events = POLLIN },
-            { .fd = STDIN_FILENO, .events = POLLIN },
-        };
+        struct pollfd pfds[2];
+        pfds[0].fd = wl_display_get_fd(a.display);
+        pfds[0].events = POLLIN;
+        pfds[0].revents = 0;
+        pfds[1].fd = STDIN_FILENO;
+        pfds[1].events = POLLIN;
+        pfds[1].revents = 0;
         int pr = poll(pfds, 2, timeout);
         if (pr < 0) {
             if (errno == EINTR)
