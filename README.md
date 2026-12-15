@@ -58,7 +58,7 @@ Double-click `gifdesktop.desktop` in Dolphin, or:
 
 ```sh
 ./gifdesktop                     # restores last image/settings
-./gifdesktop ~/Pictures/jiggy.gif
+./gifdesktop ~/Pictures/example.gif
 ```
 
 Settings (file, size %, opacity %, anchor, margins, click-through,
