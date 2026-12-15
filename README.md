@@ -2,7 +2,7 @@
 
 Have a gif on your desktop two clicks away, isn't it lovely?
 
-<img width="324" height="287" alt="image" src="https://github.com/user-attachments/assets/1c55d1ad-153f-47ab-ab98-ecf19d36bc7f" />
+<img width="270" height="272" alt="image" src="https://github.com/user-attachments/assets/3c3c921f-92da-4b0a-ba6f-cb82b86a8ab3" />
 
 A compact click-through, always-on-top image / GIF overlay for Wayland
 (KDE Plasma / KWin, sway, Hyprland, river, labwc, ...) with a small control
