@@ -1,5 +1,7 @@
 # gifdesktop
 
+Have a gif on your desktop two clicks away, isn't it lovely?
+
 A compact click-through, always-on-top image / GIF overlay for Wayland
 (KDE Plasma / KWin, sway, Hyprland, river, labwc, ...) with a small control
 panel and a system tray icon.
