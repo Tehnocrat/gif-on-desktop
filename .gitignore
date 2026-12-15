@@ -1,0 +1,9 @@
+# build outputs
+/build/
+/gifdesktop
+/gifdesktop.desktop
+*.o
+
+# local artifacts
+*.core
+core

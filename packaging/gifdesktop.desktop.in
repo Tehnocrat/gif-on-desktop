@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=gifdesktop
+Comment=Click-through image/GIF overlay
+Exec=@EXEC@ %f
+Icon=@ICON@
+Terminal=false
+Categories=Graphics;
+StartupNotify=false
